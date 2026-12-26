@@ -1,0 +1,93 @@
+llm:
+  default_provider: deepseek
+  providers:
+    deepseek:
+      base_url: "https://api.deepseek.com/v1"
+      model: "deepseek-v4-flash"
+      api_key: "${DEEPSEEK_API_KEY}"
+    volcano:
+      base_url: "https://ark.cn-beijing.volces.com/api/v3"
+      model: "glm-5.2"
+      api_key: "${VOLCANO_API_KEY}"
+    community:
+      base_url: "https://your-community-site.com/v1"
+      model: "gpt-4o-mini"
+      api_key: "${COMMUNITY_API_KEY}"
+
+embedding:
+  # local = sentence-transformers 本地向量（推荐：实测 ~80ms/次、离线可用）
+  # api   = 硅基流动 Qwen3-Embedding（实测 ~18s/次，会拖慢实时问答，仅备用）
+  provider: "local"
+  local:
+    model: "BAAI/bge-small-zh-v1.5"
+    device: "cpu"
+    batch_size: 32
+    query_instruction: "为这个句子生成表示以用于检索相关文章："
+  api:
+    base_url: "https://api.siliconflow.cn/v1"
+    model: "Qwen/Qwen3-Embedding-8B"
+    api_key: "${SILICONFLOW_API_KEY}"
+    timeout_s: 20
+
+rag:
+  persist_dir: "./data/chromadb"
+  collection_name: "interview_knowledge"
+  chunk_size: 500
+  chunk_overlap: 100
+  top_k: 5
+  rerank:
+    enabled: true
+    decay_lambda: 0.05
+    rerank_top_n: 20
+  session_summary:
+    trigger_interval: 5
+
+audio:
+  sample_rate: 16000
+  # 每次从 loopback 设备读取的音频块时长（越小越实时，VAD 响应越快）
+  chunk_duration_ms: 500
+  vad_threshold: 0.5
+  # 自动监听模式下，连续静音多久判定"一句话说完了"
+  silence_duration_ms: 1200
+  # 过短的片段直接丢弃（避免把咳嗽/杂音送去转录）
+  min_utterance_ms: 600
+  # 单段录音上限，超过则强制切段，避免缓冲无限增长
+  max_utterance_ms: 60000
+  # 捕获哪个 loopback 设备：null=系统默认扬声器；也可填设备序号(int)或名字片段(str)
+  device: null
+  # 还没点过模式按钮时的默认模式（全局热键会用它）：manual | auto
+  default_mode: "manual"
+  # 系统级热键：焦点在 Zoom / 腾讯会议 / 全屏页面时也能开始/停止录制。
+  # 注册后该按键会被本程序独占（其他软件收不到），关闭服务即自动释放。
+  hotkeys:
+    enabled: true
+    toggle: "f2"      # 开始 / 停止录制
+    stop: null        # 可选的强制停止键，如 "ctrl+alt+x"
+  stt:
+    # local = faster-whisper 本地推理（推荐：实测 ~1-2 秒/句，离线可用、延迟稳定）
+    # api   = SiliconFlow SenseVoice（实测 25-60 秒/句，仅作备用/兜底）
+    provider: "local"
+    model_size: "small"
+    # auto = 优先用显卡(CUDA/float16)，失败则自动回退 CPU/int8；cpu = 强制 CPU
+    device: "auto"
+    compute_type: ""   # 空 = 自动（CPU 上为 int8、GPU 上为 float16）
+    cpu_threads: 0     # CPU 推理线程数，0 = 由 ctranslate2 自定
+    language: "zh"
+    beam_size: 1
+    # 引导 whisper 输出简体中文并纠正专业术语
+    initial_prompt: "以下是普通话面试对话，请使用简体中文并加上标点。常见术语：RAG、大模型、Agent、向量数据库、检索增强生成、微调、prompt。"
+    api_model: "FunAudioLLM/SenseVoiceSmall"
+    api_timeout_s: 20
+  interview:
+    # 单次 LLM 调用：先返回"面试官的问题"，再流式输出回答
+    question_first: true
+    # 回答字数上限（口述风格，避免长篇大论）
+    max_answer_chars: 500
+    # RAG 检索是"锦上添花"：超过这个时间就直接不带历史上下文回答，
+    # 绝不让检索拖慢面试官问题的返回速度。
+    retrieval_timeout_s: 5
+
+server:
+  host: "0.0.0.0"
+  port: 8000
+  cors_origins: ["http://localhost:5173", "http://127.0.0.1:5173"]
